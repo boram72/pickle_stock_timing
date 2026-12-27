@@ -1,0 +1,1458 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>주식 매매 타이밍</title>
+<style>
+:root {
+  --ground: #F6F7F9;
+  --card: #FFFFFF;
+  --fill: #EFF1F5;
+  --text: #111214;
+  --quiet: #666B75;
+  --faint: #989FA9;
+  --key: #111214;
+  --on-key: #FFFFFF;
+  --up: #E03E3E;
+  --down: #2563EB;
+  --buy: #0F9D58;
+  --warn: #D97706;
+  --buy-bg: rgba(15, 157, 88, 0.12);
+  --up-bg: rgba(224, 62, 62, 0.12);
+  --down-bg: rgba(37, 99, 235, 0.12);
+  --warn-bg: rgba(217, 119, 6, 0.14);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #101114;
+    --card: #1B1D22;
+    --fill: rgba(255, 255, 255, 0.08);
+    --text: #F4F5F7;
+    --quiet: #B0B5C0;
+    --faint: #7A808D;
+    --key: #F4F5F7;
+    --on-key: #111214;
+    --up: #FF6B6B;
+    --down: #60A5FA;
+    --buy: #34D399;
+    --warn: #FBBF24;
+    --buy-bg: rgba(52, 211, 153, 0.16);
+    --up-bg: rgba(255, 107, 107, 0.16);
+    --down-bg: rgba(96, 165, 250, 0.16);
+    --warn-bg: rgba(251, 191, 36, 0.16);
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--ground);
+  color: var(--text);
+  font-family: Pretendard, system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+.glyph { width: 20px; height: 20px; flex: 0 0 auto; }
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.brand img { width: 32px; height: 32px; flex: 0 0 auto; }
+.brand h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.brand .sub { font-size: 12px; color: var(--quiet); }
+.icon-btn {
+  appearance: none;
+  border: 0;
+  background: var(--card);
+  color: var(--text);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 120ms ease-out, opacity 120ms ease-out;
+}
+.icon-btn:active { transform: scale(.94); }
+.icon-btn.spin .glyph { animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.search-wrap { position: relative; margin-bottom: 10px; }
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card);
+  border-radius: 14px;
+  padding: 0 12px;
+  height: 46px;
+}
+.search-box input {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  width: 100%;
+  min-width: 0;
+}
+.search-box input::placeholder { color: var(--faint); }
+.search-box:focus-within { box-shadow: 0 0 0 2px var(--key); }
+.search-drop {
+  display: none;
+  position: absolute;
+  left: 0; right: 0; top: 52px;
+  background: var(--card);
+  border-radius: 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
+  z-index: 50;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px;
+}
+.search-drop.open { display: block; }
+.s-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.s-item:active { background: var(--fill); }
+.s-name { font-size: 14px; font-weight: 700; }
+.s-meta { font-size: 12px; color: var(--quiet); }
+.s-add {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--key);
+  color: var(--on-key);
+  flex: 0 0 auto;
+}
+
+.watch-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  margin-bottom: 10px;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.watch-strip::-webkit-scrollbar { display: none; }
+.w-chip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  border: 0;
+  cursor: pointer;
+  transition: transform 120ms ease-out;
+}
+.w-chip:active { transform: scale(.97); }
+.w-chip.active { background: var(--key); color: var(--on-key); }
+.w-chip .w-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  margin-right: -4px;
+  opacity: 0.65;
+}
+.w-chip .w-del:active { background: rgba(128,128,128,0.25); }
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  background: var(--fill);
+  padding: 4px;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+.tab-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--quiet);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 44px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: transform 120ms ease-out, background 120ms ease-out;
+}
+.tab-btn:active { transform: scale(.97); }
+.tab-btn.active { background: var(--card); color: var(--text); }
+
+.panel { display: none; min-width: 0; }
+.panel.active { display: block; }
+
+.card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 16px;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+.hero {
+  background: #14181F url(_platform/backdrops/j7.jpg) center / cover;
+  color: #FFFFFF;
+  overflow: hidden;
+}
+.hero .quiet { color: rgba(255, 255, 255, 0.72); }
+.hero .chip-dark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.hero-name { font-size: 16px; font-weight: 800; }
+.hero-sym { font-size: 12px; color: rgba(255,255,255,0.72); margin-top: 2px; }
+.hero-price {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin-top: 10px;
+}
+.hero-chg { font-size: 14px; font-weight: 700; margin-top: 4px; }
+.hero-action {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hero-action .a-title { font-size: 18px; font-weight: 800; }
+.hero-action .a-sub { font-size: 12px; color: rgba(255,255,255,0.76); margin-top: 3px; }
+.hero-score {
+  text-align: right;
+  flex: 0 0 auto;
+}
+.hero-score .num { font-size: 28px; font-weight: 800; line-height: 1; }
+.hero-score .lbl { font-size: 11px; color: rgba(255,255,255,0.72); margin-top: 3px; }
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.h-stat {
+  background: rgba(255, 255, 255, 0.10);
+  border-radius: 12px;
+  padding: 8px;
+  text-align: center;
+}
+.h-stat .l { font-size: 11px; color: rgba(255,255,255,0.72); }
+.h-stat .v { font-size: 14px; font-weight: 800; margin-top: 2px; }
+
+.card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.card-title { margin: 0; font-size: 15px; font-weight: 800; }
+.card-meta { font-size: 12px; color: var(--quiet); }
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 640px) {
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+}
+.kpi {
+  background: var(--fill);
+  border-radius: 12px;
+  padding: 11px 12px;
+  min-width: 0;
+}
+.k-lbl { font-size: 12px; color: var(--quiet); }
+.k-val { font-size: 16px; font-weight: 800; margin-top: 3px; }
+.k-sub { font-size: 12px; color: var(--quiet); margin-top: 2px; }
+
+.up { color: var(--up); }
+.down { color: var(--down); }
+.buy-c { color: var(--buy); }
+.warn-c { color: var(--warn); }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--fill);
+  color: var(--text);
+}
+.pill.buy { background: var(--buy-bg); color: var(--buy); }
+.pill.up { background: var(--up-bg); color: var(--up); }
+.pill.down { background: var(--down-bg); color: var(--down); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+
+.cond-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 0;
+}
+.cond-lbl { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.cond-val { font-size: 13px; color: var(--quiet); font-weight: 700; }
+.dot {
+  width: 22px; height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  flex: 0 0 auto;
+}
+.dot.ok { background: var(--buy-bg); color: var(--buy); }
+.dot.no { background: var(--fill); color: var(--quiet); }
+
+.ctrl-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.seg-btn {
+  appearance: none;
+  border: 0;
+  background: var(--fill);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.seg-btn:active { transform: scale(.96); }
+.seg-btn.active { background: var(--key); color: var(--on-key); }
+canvas { display: block; width: 100%; }
+
+.bar-row { margin-bottom: 10px; }
+.bar-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+.bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--fill);
+  overflow: hidden;
+}
+.bar-fill { height: 100%; border-radius: 999px; }
+
+.seg-meter { display: grid; gap: 6px; margin: 6px 0; }
+.seg-meter.m4 { grid-template-columns: repeat(4, 1fr); }
+.seg-meter.m3 { grid-template-columns: repeat(3, 1fr); }
+.seg-meter span { height: 8px; border-radius: 999px; background: var(--fill); }
+.seg-meter span.on-red { background: var(--up); }
+.seg-meter span.on-green { background: var(--buy); }
+
+.fng-head { display: flex; align-items: center; gap: 14px; margin: 6px 0 12px; }
+.fng-mini-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+.fng-mini { background: var(--fill); border-radius: 10px; padding: 8px; text-align: center; }
+.fng-mini .l { font-size: 11px; color: var(--quiet); }
+.fng-mini .v { font-size: 15px; font-weight: 800; margin-top: 2px; }
+
+.sig-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font-size: 14px;
+}
+.err-box {
+  display: none;
+  background: var(--up-bg);
+  color: var(--up);
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.err-box.open { display: block; }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateY(12px);
+  background: var(--key);
+  color: var(--on-key);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease-out, transform 180ms ease-out;
+  z-index: 90;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.empty { text-align: center; color: var(--quiet); padding: 28px 10px; font-size: 14px; }
+
+.warn-banner {
+  border: 1.5px solid var(--warn);
+  background: var(--warn-bg);
+  border-radius: 16px;
+  padding: 13px 14px;
+  margin-bottom: 12px;
+}
+.warn-banner .wb-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.warn-banner .wb-title { font-size: 14px; font-weight: 800; color: var(--text); }
+.warn-banner .wb-cash {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--warn);
+  background: var(--card);
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.warn-banner .wb-body { font-size: 12.5px; color: var(--text); opacity: 0.88; line-height: 1.45; }
+
+.hero-badges { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+.chip-ban {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(245, 158, 11, 0.28);
+  border: 1px solid #FBBF24;
+  color: #FEF3C7;
+}
+.chip-ok {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(52, 211, 153, 0.22);
+  color: #D1FAE5;
+}
+
+.topbar-actions { display: flex; align-items: center; gap: 6px; }
+.help-btn {
+  appearance: none;
+  border: 0;
+  background: var(--card);
+  color: var(--text);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.help-btn:active { transform: scale(.94); }
+
+details.guide-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+details.guide-card summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 800;
+  min-height: 28px;
+}
+details.guide-card summary::-webkit-details-marker { display: none; }
+details.guide-card summary::after {
+  content: "펼치기";
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--quiet);
+}
+details.guide-card[open] summary::after { content: "접기"; }
+.guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+.guide-table th, .guide-table td {
+  text-align: left;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--fill);
+  vertical-align: top;
+}
+.guide-table th { color: var(--quiet); font-weight: 700; }
+.guide-table tr:last-child td { border-bottom: 0; }
+
+.modal-bg {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.48);
+  z-index: 100;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+}
+.modal-bg.open { display: flex; }
+.modal-sheet {
+  width: 100%;
+  max-width: 620px;
+  max-height: 82vh;
+  overflow-y: auto;
+  background: var(--card);
+  color: var(--text);
+  border-radius: 22px;
+  padding: 18px;
+}
+.modal-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.modal-hd h3 { margin: 0; font-size: 17px; font-weight: 800; }
+.modal-close {
+  appearance: none;
+  border: 0;
+  background: var(--fill);
+  color: var(--text);
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img src="_platform/pictures/stock-chart.png" alt="">
+      <div>
+        <h1>주식 매매 타이밍</h1>
+        <div class="sub" id="updated-lbl">로딩 중…</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="help-btn" id="btn-help" aria-label="지표 읽는 법">?</button>
+      <button class="icon-btn" id="btn-refresh" aria-label="새로고침">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-rotate-ccw"></use></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-wrap">
+    <div class="search-box">
+      <svg class="glyph" aria-hidden="true" style="color:var(--quiet)"><use href="#glyph-search"></use></svg>
+      <input id="search-input" type="search" placeholder="종목명·티커 검색 후 추가 (예: 카카오, PLTR, TQQQ)" autocomplete="off">
+    </div>
+    <div class="search-drop" id="search-drop"></div>
+  </div>
+
+  <div class="watch-strip" id="watch-strip"></div>
+  <div class="err-box" id="err-box"></div>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="overview">요약</button>
+    <button class="tab-btn" data-tab="chart">차트</button>
+    <button class="tab-btn" data-tab="macro">매크로</button>
+    <button class="tab-btn" data-tab="score">스코어</button>
+  </nav>
+
+  <section class="panel active" id="panel-overview"></section>
+
+  <section class="panel" id="panel-chart">
+    <div class="card">
+      <div class="card-hd">
+        <h2 class="card-title" id="chart-title">일봉 차트</h2>
+        <span class="card-meta" id="chart-meta"></span>
+      </div>
+      <div class="ctrl-row" id="rng-row">
+        <button class="seg-btn" data-rng="60">60봉</button>
+        <button class="seg-btn active" data-rng="120">120봉</button>
+        <button class="seg-btn" data-rng="180">180봉</button>
+        <button class="seg-btn" id="btn-pan-left" aria-label="이전">◀</button>
+        <button class="seg-btn" id="btn-pan-right" aria-label="다음">▶</button>
+      </div>
+      <div class="ctrl-row" id="ov-row">
+        <button class="seg-btn active" data-ov="ma">이평선</button>
+        <button class="seg-btn active" data-ov="bb">볼린저</button>
+        <button class="seg-btn active" data-ov="lvl">지지·익절</button>
+        <button class="seg-btn active" data-ov="sig">매매 신호</button>
+      </div>
+      <canvas id="price-cv" height="260"></canvas>
+      <canvas id="rsi-cv" height="92" style="margin-top:8px"></canvas>
+      <canvas id="macd-cv" height="108" style="margin-top:8px"></canvas>
+    </div>
+    <div class="card" id="recent-signals-card"></div>
+  </section>
+
+  <section class="panel" id="panel-macro"></section>
+  <section class="panel" id="panel-score"></section>
+</div>
+
+<div class="modal-bg" id="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+  <div class="modal-sheet">
+    <div class="modal-hd">
+      <h3 id="guide-modal-title">지표 읽는 법 안내</h3>
+      <button class="modal-close" id="btn-help-close" aria-label="닫기">×</button>
+    </div>
+    <div id="guide-modal-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const S = {
+    watchlist: [],
+    macro: null,
+    stock: null,
+    symbol: "",
+    rangeBars: 120,
+    panOffset: 0,
+    overlays: { ma: true, bb: true, lvl: true, sig: true },
+    fngTab: "KOSPI",
+    profileTab: "defense",
+    loading: false,
+  };
+
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  const fmtPrice = (v, cur) => v == null ? "-" : (cur === "KRW" ? "₩" + Math.round(v).toLocaleString("ko-KR") : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const fmtSigned = (v, pct) => {
+    if (v == null) return "-";
+    const cls = v > 0 ? "up" : (v < 0 ? "down" : "");
+    const arrow = v > 0 ? "▲" : (v < 0 ? "▼" : "•");
+    const ps = pct != null ? ` (${v > 0 ? "+" : ""}${Number(pct).toFixed(2)}%)` : "";
+    return `<span class="${cls}">${arrow} ${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}${ps}</span>`;
+  };
+  const showErr = msg => {
+    const el = document.getElementById("err-box");
+    if (!msg) { el.classList.remove("open"); el.textContent = ""; return; }
+    el.textContent = msg; el.classList.add("open");
+  };
+  let toastT = null;
+  const toast = msg => {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => el.classList.remove("show"), 1900);
+  };
+
+  function setLoading(on) {
+    S.loading = on;
+    document.getElementById("btn-refresh").classList.toggle("spin", on);
+  }
+
+  function applyData(data) {
+    if (data.watchlist) S.watchlist = data.watchlist;
+    if (data.macro) S.macro = data.macro;
+    if (data.stock) {
+      S.stock = data.stock;
+      S.symbol = data.stock.symbol;
+      try { sessionStorage.setItem("last_sym", S.symbol); } catch (e) {}
+    }
+    const asOf = S.stock?.quote?.as_of || S.macro?.updated_at || "";
+    document.getElementById("updated-lbl").textContent = asOf ? `종가 기준 ${asOf} · Yahoo Finance` : "실시간 조회 준비";
+    renderWatchlist();
+    renderAll();
+  }
+
+  function renderWatchlist() {
+    const strip = document.getElementById("watch-strip");
+    if (!S.watchlist.length) {
+      strip.innerHTML = `<div class="card-meta" style="padding:10px">위 검색창에서 관심 종목을 추가해 보세요.</div>`;
+      return;
+    }
+    strip.innerHTML = S.watchlist.map(it => {
+      const act = it.symbol === S.symbol ? "active" : "";
+      return `<button class="w-chip ${act}" data-sym="${esc(it.symbol)}">
+        <span>${esc(it.name)}</span>
+        <span class="w-del" data-del="${esc(it.symbol)}" aria-label="${esc(it.name)} 삭제">×</span>
+      </button>`;
+    }).join("");
+    strip.querySelectorAll(".w-chip").forEach(btn => {
+      btn.addEventListener("click", ev => {
+        const del = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-del");
+        if (del) {
+          ev.stopPropagation();
+          deleteWatch(del);
+          return;
+        }
+        const sym = btn.getAttribute("data-sym");
+        if (sym && sym !== S.symbol) selectSymbol(sym);
+      });
+    });
+  }
+
+  async function selectSymbol(sym, force = false) {
+    showErr("");
+    setLoading(true);
+    try {
+      const r = await fetch(`api/stock?symbol=${encodeURIComponent(sym)}${force ? "&force=1" : ""}`);
+      const j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || "조회 실패");
+      S.panOffset = 0;
+      applyData(j);
+    } catch (e) {
+      showErr(e.message || "종목을 불러오지 못했어요.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function addWatch(item) {
+    showErr("");
+    setLoading(true);
+    try {
+      const r = await fetch("api/watchlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(item),
+      });
+      const j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || "추가 실패");
+      S.panOffset = 0;
+      applyData(j);
+      toast(`${item.name} 추가했어요`);
+    } catch (e) {
+      showErr(e.message || "종목 추가에 실패했어요.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function deleteWatch(sym) {
+    if (S.watchlist.length <= 1) { toast("최소 1개 종목은 남겨 주세요"); return; }
+    try {
+      const r = await fetch(`api/watchlist/${encodeURIComponent(sym)}`, { method: "DELETE" });
+      const j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || "삭제 실패");
+      S.watchlist = j.watchlist || [];
+      toast("관심 종목에서 뺐어요");
+      if (sym === S.symbol && S.watchlist.length) {
+        selectSymbol(S.watchlist[0].symbol);
+      } else {
+        renderWatchlist();
+      }
+    } catch (e) {
+      showErr(e.message || "삭제하지 못했어요.");
+    }
+  }
+
+  const GUIDE_HTML = `
+    <div class="card-meta" style="margin-bottom:8px">경제노트 블로그 기준(2026-12-25) 핵심 1~4번 + 지표 해설이에요. 투자 판단 참고용입니다.</div>
+    <table class="guide-table">
+      <thead><tr><th style="width:28%">항목</th><th>기준 · 읽는 법</th></tr></thead>
+      <tbody>
+        <tr><td><strong>주봉 20주선</strong></td><td>현재가가 20주선 아래면 <strong>추세매수 금지</strong>. 눌림 매수 대신 4/4 극단 패닉 분할만 허용해요.</td></tr>
+        <tr><td><strong>2단 매수 (100일선 위)</strong></td><td>상승·눌림 완화: %B ≤ 12 · %K ≤ 22 · CCI ≤ -100 · RSI ≤ 36 (4/4 동시)</td></tr>
+        <tr><td><strong>2단 매수 (100일선 아래)</strong></td><td>하락·패닉 엄격: %B ≤ 2 · %K ≤ 15 · CCI ≤ -130 · RSI ≤ 28 (4/4 동시)</td></tr>
+        <tr><td><strong>과열 매도</strong></td><td>%B ≥ 96 · %K ≥ 88 · CCI ≥ +140 · RSI ≥ 75 (3/4 이상, <strong>10봉 쿨다운</strong>)</td></tr>
+        <tr><td><strong>물타기 금지 · 현금</strong></td><td>100일선 아래 또는 탈출 2단계 이상일 때 경고. 단계별 권장 현금: 1단계 15~25% · 2단계 40~50% · 3단계 50~65% · 4단계 70%+</td></tr>
+        <tr><td><strong>ATR(14) 권장 비중</strong></td><td><strong>1% 손실 ÷ (2 × ATR%)</strong>, 최대 <strong>15% 상한</strong>. 변동성이 클수록 비중을 자동으로 줄여요.</td></tr>
+        <tr><td><strong>볼린저 %B</strong></td><td>0 이하면 하단 밴드 이탈(과매도), 100 이상이면 상단 돌파(과열).</td></tr>
+        <tr><td><strong>스토캐스틱 %K</strong></td><td>최근 14일 고저 대비 현재 위치(3일 평활). 20 이하 침체, 80 이상 과열.</td></tr>
+        <tr><td><strong>CCI(20)</strong></td><td>평균 대비 이탈 강도. -100 이하 과매도, +100 이상 과매수.</td></tr>
+        <tr><td><strong>RSI(14)</strong></td><td>상승/하락 탄력. 30 이하 과매도, 70 이상 과열.</td></tr>
+        <tr><td><strong>MACD OSC</strong></td><td>단기(12)·장기(26) 추세 차이와 시그널(9)의 간격. 막대가 0선 위면 상승 우위, 아래면 하락 우위이고, 색이 옅어지면 탄력이 약해지는 신호예요.</td></tr>
+      </tbody>
+    </table>
+  `;
+
+  function renderOverview() {
+    const el = document.getElementById("panel-overview");
+    const s = S.stock;
+    if (!s) { el.innerHTML = `<div class="card empty">종목 데이터를 불러오는 중이에요…</div>`; return; }
+    const q = s.quote, v = s.verdict, lv = s.levels, c = s.currency;
+    const chgCls = q.chg > 0 ? "style='color:#FF8787'" : (q.chg < 0 ? "style='color:#93C5FD'" : "");
+    const arrow = q.chg > 0 ? "▲" : (q.chg < 0 ? "▼" : "•");
+    const wmaBadge = v.wma20 != null
+      ? (v.above_wma20
+          ? `<span class="chip-ok">20주선 위 (${v.wma20_gap >= 0 ? "+" : ""}${v.wma20_gap}%)</span>`
+          : `<span class="chip-ban">추세매수 금지 · 20주선 하회</span>`)
+      : "";
+    const warnHtml = v.no_avg_warn
+      ? `<div class="warn-banner">
+          <div class="wb-hd">
+            <span class="wb-title">⚠ 물타기 금지 구간 (${esc((v.warn_reasons || []).join(" · "))})</span>
+            <span class="wb-cash">권장 현금 ${esc(v.cash_guide)}</span>
+          </div>
+          <div class="wb-body">추세 회복 전 추가 물타기는 피하고, 매수 4/4 극단 패닉 조건이 동시에 뜰 때만 ATR 권장 비중(≤${v.atr_pos_pct}%) 안에서 분할 대응하세요.</div>
+        </div>`
+      : `<div class="kpi" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+          <div><div class="k-lbl">현금 비중 가이드</div><div style="font-size:13px;font-weight:700;margin-top:2px">100일선·20주선 안정 · 정상 분할 운용</div></div>
+          <span class="pill buy">현금 ${esc(v.cash_guide)}</span>
+        </div>`;
+
+    el.innerHTML = `
+      <div class="card hero">
+        <div class="hero-top">
+          <div>
+            <div class="hero-name">${esc(s.name)}</div>
+            <div class="hero-sym">${esc(s.symbol)} · ${esc(s.exchange)}</div>
+          </div>
+          <div class="hero-badges">
+            <span class="chip-dark">${esc(v.banner_title)}</span>
+            ${wmaBadge}
+          </div>
+        </div>
+        <div class="hero-price">${fmtPrice(q.price, c)}</div>
+        <div class="hero-chg" ${chgCls}>${arrow} ${Math.abs(q.chg).toLocaleString("en-US", { maximumFractionDigits: 2 })} (${q.chg > 0 ? "+" : ""}${Number(q.chg_pct).toFixed(2)}%)</div>
+        <div class="hero-action">
+          <div>
+            <div class="a-title">${esc(v.action)}</div>
+            <div class="a-sub">${esc(v.sub)}</div>
+          </div>
+          <div class="hero-score">
+            <div class="num">${v.score}</div>
+            <div class="lbl">${esc(v.score_sub)}</div>
+          </div>
+        </div>
+        <div class="hero-stats">
+          <div class="h-stat"><div class="l">매수 조건</div><div class="v">${v.buy_cnt}/4</div></div>
+          <div class="h-stat"><div class="l">매도 조건</div><div class="v">${v.sell_cnt}/4</div></div>
+          <div class="h-stat"><div class="l">ATR 권장비중</div><div class="v">${esc(v.weight)}</div></div>
+          <div class="h-stat"><div class="l">ATR(14)</div><div class="v">${v.atr_pct}%</div></div>
+        </div>
+        <div class="quiet" style="font-size:12px;margin-top:10px">${esc(v.banner_body)}</div>
+      </div>
+
+      ${warnHtml}
+
+      <div class="card">
+        <div class="card-hd"><h2 class="card-title">분할 가격 레벨 · ATR 비중</h2><span class="card-meta">2차 = 1차 × 0.90</span></div>
+        <div class="grid-2">
+          <div class="kpi"><div class="k-lbl">1차 매수 (지지)</div><div class="k-val buy-c">${fmtPrice(lv.buy1, c)}</div><div class="k-sub">현재가 대비 ${lv.buy1_pct}%</div></div>
+          <div class="kpi"><div class="k-lbl">2차 매수 (-10%)</div><div class="k-val buy-c">${fmtPrice(lv.buy2, c)}</div><div class="k-sub">분할 추가 매수</div></div>
+          <div class="kpi"><div class="k-lbl">1차 익절 (목표)</div><div class="k-val warn-c">${fmtPrice(lv.tp1, c)}</div><div class="k-sub">1차 대비 +${lv.tp1_pct}%</div></div>
+          <div class="kpi"><div class="k-lbl">2차 익절</div><div class="k-val warn-c">${fmtPrice(lv.tp2, c)}</div><div class="k-sub">현재가 대비 ${lv.tp2_now_pct >= 0 ? "+" : ""}${lv.tp2_now_pct}%</div></div>
+          <div class="kpi"><div class="k-lbl">손절 기준</div><div class="k-val up">${fmtPrice(lv.stop, c)}</div><div class="k-sub">현재가 대비 ${lv.stop_pct}%</div></div>
+          <div class="kpi"><div class="k-lbl">권장 비중 (1%÷2×ATR%)</div><div class="k-val">${v.atr_pos_pct}%</div><div class="k-sub">계산값 ${v.atr_pos_raw}% · 상한 15%</div></div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-hd"><h2 class="card-title">매수 조건 · ${esc(s.conditions.mode)}</h2><span class="pill buy">${v.buy_cnt}/4</span></div>
+          ${s.conditions.buy.map(ck => `<div class="cond-row">
+            <div class="cond-lbl"><span class="dot ${ck.ok ? "ok" : "no"}">${ck.ok ? "✓" : "·"}</span>${esc(ck.label)}</div>
+            <span class="cond-val">${ck.val}</span>
+          </div>`).join("")}
+        </div>
+        <div class="card">
+          <div class="card-hd"><h2 class="card-title">과열 매도 (3/4+ · 10봉 쿨다운)</h2><span class="pill ${v.sell_cnt >= 3 ? "up" : ""}">${v.sell_cnt}/4</span></div>
+          ${s.conditions.sell.map(ck => `<div class="cond-row">
+            <div class="cond-lbl"><span class="dot ${ck.ok ? "ok" : "no"}">${ck.ok ? "✓" : "·"}</span>${esc(ck.label)}</div>
+            <span class="cond-val">${ck.val}</span>
+          </div>`).join("")}
+        </div>
+      </div>
+
+      <details class="guide-card">
+        <summary>지표 읽는 법 안내</summary>
+        ${GUIDE_HTML}
+      </details>
+    `;
+  }
+
+  function drawCharts() {
+    const s = S.stock;
+    if (!s || !s.chart?.bars?.length) return;
+    document.getElementById("chart-title").textContent = `${s.name} 일봉 차트`;
+    const bars = s.chart.bars;
+    const total = bars.length;
+    const count = Math.min(S.rangeBars, total);
+    const end = Math.max(count, total - S.panOffset);
+    const start = Math.max(0, end - count);
+    const view = bars.slice(start, end);
+
+    const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const fg = isDark ? "#A5ACB8" : "#5F6672";
+    const grid = isDark ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.07)";
+    const upCol = isDark ? "#FF6B6B" : "#E03E3E";
+    const dnCol = isDark ? "#60A5FA" : "#2563EB";
+    const dpr = window.devicePixelRatio || 1;
+
+    const pcv = document.getElementById("price-cv");
+    const pw = pcv.clientWidth || 320;
+    const ph = 260;
+    pcv.width = pw * dpr; pcv.height = ph * dpr;
+    const ctx = pcv.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, pw, ph);
+
+    const padL = 6, padR = 64, padT = 14, padB = 22;
+    const cw = pw - padL - padR, ch = ph - padT - padB;
+    let lo = Infinity, hi = -Infinity;
+    view.forEach(b => {
+      lo = Math.min(lo, b.l); hi = Math.max(hi, b.h);
+      if (S.overlays.bb && b.bbl != null && b.bbu != null) { lo = Math.min(lo, b.bbl); hi = Math.max(hi, b.bbu); }
+    });
+    if (S.overlays.lvl) {
+      lo = Math.min(lo, s.levels.buy1);
+      hi = Math.max(hi, s.levels.tp1);
+    }
+    const pad = (hi - lo) * 0.06 || 1;
+    lo -= pad; hi += pad;
+    const xOf = idx => padL + (idx + 0.5) * (cw / view.length);
+    const yOf = val => padT + (1 - (val - lo) / (hi - lo)) * ch;
+
+    ctx.font = "10px Pretendard, sans-serif";
+    for (let i = 0; i <= 4; i++) {
+      const val = lo + (hi - lo) * (i / 4);
+      const y = yOf(val);
+      ctx.strokeStyle = grid; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(pw - padR, y); ctx.stroke();
+      ctx.fillStyle = fg; ctx.textAlign = "left";
+      ctx.fillText(s.currency === "KRW" ? Math.round(val).toLocaleString() : val.toFixed(1), pw - padR + 5, y + 3);
+    }
+
+    if (S.overlays.bb) {
+      ctx.fillStyle = isDark ? "rgba(96,165,250,.08)" : "rgba(37,99,235,.06)";
+      ctx.beginPath();
+      let started = false;
+      view.forEach((b, i) => {
+        if (b.bbu == null) return;
+        const x = xOf(i), y = yOf(b.bbu);
+        if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      });
+      for (let i = view.length - 1; i >= 0; i--) {
+        if (view[i].bbl == null) continue;
+        ctx.lineTo(xOf(i), yOf(view[i].bbl));
+      }
+      ctx.closePath(); ctx.fill();
+    }
+
+    const bw = Math.max(2, cw / view.length * 0.62);
+    view.forEach((b, i) => {
+      const x = xOf(i), col = b.c >= b.o ? upCol : dnCol;
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, yOf(b.h)); ctx.lineTo(x, yOf(b.l)); ctx.stroke();
+      const top = yOf(Math.max(b.o, b.c)), bot = yOf(Math.min(b.o, b.c));
+      ctx.fillRect(x - bw / 2, top, bw, Math.max(1.5, bot - top));
+    });
+
+    if (S.overlays.ma) {
+      [["ma5", "#F59E0B"], ["ma20", "#10B981"], ["ma60", "#8B5CF6"], ["ma100", "#EF4444"]].forEach(([k, col]) => {
+        ctx.strokeStyle = col; ctx.lineWidth = k === "ma100" ? 1.6 : 1.1;
+        ctx.beginPath();
+        let st = false;
+        view.forEach((b, i) => {
+          if (b[k] == null) return;
+          const x = xOf(i), y = yOf(b[k]);
+          if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      });
+    }
+
+    if (S.overlays.lvl) {
+      const drawLvl = (val, col, tag) => {
+        const y = yOf(val);
+        if (y < padT || y > ph - padB) return;
+        ctx.strokeStyle = col; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(pw - padR, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = col;
+        ctx.fillRect(pw - padR + 2, y - 7, 60, 14);
+        ctx.fillStyle = "#fff"; ctx.font = "bold 9px Pretendard, sans-serif";
+        ctx.fillText(tag, pw - padR + 4, y + 3);
+      };
+      drawLvl(s.levels.tp1, "#D97706", "익절 " + (s.currency === "KRW" ? Math.round(s.levels.tp1) : s.levels.tp1.toFixed(0)));
+      drawLvl(s.levels.buy1, "#0F9D58", "지지 " + (s.currency === "KRW" ? Math.round(s.levels.buy1) : s.levels.buy1.toFixed(0)));
+    }
+
+    if (S.overlays.sig && s.chart.signals) {
+      s.chart.signals.forEach(sig => {
+        if (sig.idx < start || sig.idx >= end) return;
+        const r = sig.idx - start, b = view[r], x = xOf(r), isBuy = sig.type === "BUY";
+        const y = isBuy ? Math.min(ph - padB - 8, yOf(b.l) + 12) : Math.max(padT + 8, yOf(b.h) - 12);
+        ctx.fillStyle = isBuy ? "#0F9D58" : "#2563EB";
+        ctx.beginPath(); ctx.roundRect(x - 15, y - 7, 30, 14, 4); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 8px Pretendard, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(isBuy ? "매수" : "매도", x, y + 3);
+      });
+      ctx.textAlign = "left";
+    }
+
+    ctx.fillStyle = fg; ctx.font = "10px Pretendard, sans-serif";
+    ctx.fillText(view[0].t, padL, ph - 5);
+    ctx.textAlign = "center";
+    ctx.fillText(view[Math.floor(view.length / 2)].t, padL + cw / 2, ph - 5);
+    ctx.textAlign = "right";
+    ctx.fillText(view[view.length - 1].t, pw - padR, ph - 5);
+
+    const rcv = document.getElementById("rsi-cv");
+    const rh = 92;
+    rcv.width = pw * dpr; rcv.height = rh * dpr;
+    const rctx = rcv.getContext("2d");
+    rctx.scale(dpr, dpr);
+    rctx.clearRect(0, 0, pw, rh);
+    const ry = v => 16 + (1 - v / 100) * (rh - 24);
+    [70, 30].forEach(lvl => {
+      rctx.strokeStyle = lvl === 70 ? "rgba(220,38,38,.45)" : "rgba(37,99,235,.45)";
+      rctx.setLineDash([3, 3]);
+      rctx.beginPath(); rctx.moveTo(padL, ry(lvl)); rctx.lineTo(pw - padR, ry(lvl)); rctx.stroke();
+      rctx.fillStyle = fg; rctx.font = "9px Pretendard, sans-serif"; rctx.textAlign = "left";
+      rctx.fillText(String(lvl), pw - padR + 5, ry(lvl) + 3);
+    });
+    rctx.setLineDash([]);
+    rctx.strokeStyle = "#F59E0B"; rctx.lineWidth = 1.6;
+    rctx.beginPath();
+    let rsSt = false;
+    view.forEach((b, i) => {
+      if (b.rsi == null) return;
+      const x = xOf(i), y = ry(b.rsi);
+      if (!rsSt) { rctx.moveTo(x, y); rsSt = true; } else rctx.lineTo(x, y);
+    });
+    rctx.stroke();
+    rctx.fillStyle = fg; rctx.font = "bold 10px Pretendard, sans-serif"; rctx.textAlign = "left";
+    rctx.fillText(`RSI(14) ${view[view.length - 1].rsi ?? "-"}`, padL + 2, 11);
+
+    // MACD (12, 26, 9) + OSC Histogram
+    const mcv = document.getElementById("macd-cv");
+    const mh = 108;
+    mcv.width = pw * dpr; mcv.height = mh * dpr;
+    const mctx = mcv.getContext("2d");
+    mctx.scale(dpr, dpr);
+    mctx.clearRect(0, 0, pw, mh);
+    let mAbsMax = 0;
+    view.forEach(b => {
+      if (b.macd != null) mAbsMax = Math.max(mAbsMax, Math.abs(b.macd));
+      if (b.msig != null) mAbsMax = Math.max(mAbsMax, Math.abs(b.msig));
+      if (b.mosc != null) mAbsMax = Math.max(mAbsMax, Math.abs(b.mosc));
+    });
+    if (mAbsMax === 0) mAbsMax = 1;
+    mAbsMax *= 1.12;
+    const mTop = 18, mBot = 10, mMid = mTop + (mh - mTop - mBot) / 2;
+    const my = v => mMid - (v / mAbsMax) * ((mh - mTop - mBot) / 2);
+
+    // Zero baseline
+    mctx.strokeStyle = grid; mctx.lineWidth = 1; mctx.setLineDash([3, 3]);
+    mctx.beginPath(); mctx.moveTo(padL, mMid); mctx.lineTo(pw - padR, mMid); mctx.stroke();
+    mctx.setLineDash([]);
+    mctx.fillStyle = fg; mctx.font = "9px Pretendard, sans-serif"; mctx.textAlign = "left";
+    mctx.fillText("0", pw - padR + 5, mMid + 3);
+    const fmtM = v => Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1);
+    mctx.fillText(fmtM(mAbsMax), pw - padR + 5, mTop + 4);
+    mctx.fillText(fmtM(-mAbsMax), pw - padR + 5, mh - mBot + 1);
+
+    // OSC histogram bars
+    const hbw = Math.max(1.5, cw / view.length * 0.64);
+    view.forEach((b, i) => {
+      if (b.mosc == null) return;
+      const prevOsc = i > 0 ? view[i - 1].mosc : null;
+      const strengthening = prevOsc == null || Math.abs(b.mosc) >= Math.abs(prevOsc);
+      const x = xOf(i);
+      const y = my(b.mosc);
+      if (b.mosc >= 0) {
+        mctx.fillStyle = strengthening
+          ? (isDark ? "rgba(255,107,107,0.85)" : "rgba(224,62,62,0.82)")
+          : (isDark ? "rgba(255,107,107,0.38)" : "rgba(224,62,62,0.35)");
+        mctx.fillRect(x - hbw / 2, y, hbw, Math.max(1, mMid - y));
+      } else {
+        mctx.fillStyle = strengthening
+          ? (isDark ? "rgba(96,165,250,0.85)" : "rgba(37,99,235,0.82)")
+          : (isDark ? "rgba(96,165,250,0.38)" : "rgba(37,99,235,0.35)");
+        mctx.fillRect(x - hbw / 2, mMid, hbw, Math.max(1, y - mMid));
+      }
+    });
+
+    // MACD line & Signal line
+    [["macd", "#F59E0B"], ["msig", "#8B5CF6"]].forEach(([k, col]) => {
+      mctx.strokeStyle = col; mctx.lineWidth = k === "macd" ? 1.5 : 1.15;
+      mctx.beginPath();
+      let st = false;
+      view.forEach((b, i) => {
+        if (b[k] == null) return;
+        const x = xOf(i), y = my(b[k]);
+        if (!st) { mctx.moveTo(x, y); st = true; } else mctx.lineTo(x, y);
+      });
+      mctx.stroke();
+    });
+
+    const lastB = view[view.length - 1];
+    const oscTxt = lastB.mosc != null ? (lastB.mosc >= 0 ? "+" : "") + fmtM(lastB.mosc) : "-";
+    const macdTxt = lastB.macd != null ? fmtM(lastB.macd) : "-";
+    const sigTxt = lastB.msig != null ? fmtM(lastB.msig) : "-";
+    mctx.fillStyle = fg; mctx.font = "bold 10px Pretendard, sans-serif"; mctx.textAlign = "left";
+    mctx.fillText(`MACD OSC ${oscTxt} · MACD ${macdTxt} · Sig ${sigTxt}`, padL + 2, 11);
+
+    document.getElementById("chart-meta").textContent = `${view[0].t} ~ ${view[view.length - 1].t}`;
+    const scard = document.getElementById("recent-signals-card");
+    const sigs = s.recent_signals || [];
+    scard.innerHTML = `<div class="card-hd"><h2 class="card-title">최근 타점 신호</h2><span class="card-meta">${esc(s.chart.source)}</span></div>` +
+      (sigs.length ? sigs.map(x => `<div class="sig-row">
+        <div><span class="pill ${x.type === "BUY" ? "buy" : "down"}">${esc(x.tag)}</span> <span class="card-meta">${esc(x.t)}</span></div>
+        <strong>${fmtPrice(x.price, s.currency)}</strong>
+      </div>`).join("") : `<div class="card-meta">최근 180봉 내 극단 신호가 없었어요.</div>`);
+  }
+
+  function drawGauge(canvas, score) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = 132, h = 82;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    const cx = w / 2, cy = 70, r = 52;
+    [[Math.PI, Math.PI * 1.25, "#2563EB"], [Math.PI * 1.25, Math.PI * 1.5, "#60A5FA"], [Math.PI * 1.5, Math.PI * 1.75, "#F59E0B"], [Math.PI * 1.75, Math.PI * 2, "#E03E3E"]]
+      .forEach(([a, b, col]) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 10; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(cx, cy, r, a + 0.03, b - 0.03); ctx.stroke();
+      });
+    const ang = Math.PI + (Math.max(0, Math.min(100, score)) / 100) * Math.PI;
+    ctx.strokeStyle = window.matchMedia("(prefers-color-scheme: dark)").matches ? "#F4F5F7" : "#111214";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * (r - 6), cy + Math.sin(ang) * (r - 6)); ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawHist(canvas, hist) {
+    if (!hist || !hist.length) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || 300, h = 64;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+    const gap = 2, bw = Math.max(2, (w - gap * hist.length) / hist.length);
+    hist.forEach((p, idx) => {
+      const bh = Math.max(3, (p.s / 100) * (h - 6));
+      ctx.fillStyle = p.s >= 60 ? "#F59E0B" : (p.s <= 35 ? "#2563EB" : "#60A5FA");
+      ctx.beginPath(); ctx.roundRect(idx * (bw + gap), h - bh, bw, bh, 2); ctx.fill();
+    });
+  }
+
+  function renderMacro() {
+    const el = document.getElementById("panel-macro");
+    const m = S.macro;
+    if (!m) { el.innerHTML = `<div class="card empty">매크로 지표를 불러오는 중이에요…</div>`; return; }
+    const d = m.defense, fng = m.fng[S.fngTab] || m.fng.KOSPI;
+
+    el.innerHTML = `
+      <div class="grid-4" style="margin-bottom:12px">
+        ${m.indices.map(ix => `<div class="card" style="padding:12px;margin-bottom:0">
+          <div class="card-meta">${esc(ix.name)}</div>
+          <div style="font-size:18px;font-weight:800;margin-top:4px">${ix.price != null ? ix.price.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "-"}</div>
+          <div style="font-size:12px;font-weight:700;margin-top:2px">${fmtSigned(ix.chg, ix.chg_pct)}</div>
+        </div>`).join("")}
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><h2 class="card-title">거시 방어 프레임</h2><span class="card-meta">${esc(m.updated_at)}</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <span class="pill ${d.escape_stage >= 3 ? "up" : (d.escape_stage === 2 ? "warn" : "buy")}">${esc(d.badge)}</span>
+          <span class="pill">${esc(d.env_label)} · ${d.env_score}</span>
+        </div>
+        <div class="grid-2">
+          <div class="kpi"><div class="k-lbl">VIX · ${esc(d.vix.tag)}</div><div class="k-val">${d.vix.val}</div><div class="k-sub">${esc(d.vix.desc)}</div></div>
+          <div class="kpi"><div class="k-lbl">DXY · ${esc(d.dxy.tag)}</div><div class="k-val">${d.dxy.val}</div><div class="k-sub">${esc(d.dxy.desc)}</div></div>
+          <div class="kpi"><div class="k-lbl">미 10년물 · ${esc(d.tnx.tag)}</div><div class="k-val">${d.tnx.val}%</div><div class="k-sub">${esc(d.tnx.desc)}</div></div>
+          <div class="kpi"><div class="k-lbl">비트코인 · ${esc(d.btc.tag)}</div><div class="k-val">$${Number(d.btc.val).toLocaleString()}</div><div class="k-sub">${esc(d.btc.desc)}</div></div>
+        </div>
+        <div style="margin-top:12px">
+          <div class="bar-hd"><span>탈출 단계</span><span class="up">경고 ${d.escape_stage}/4</span></div>
+          <div class="seg-meter m4">${[0,1,2,3].map(i => `<span class="${i < d.escape_stage ? "on-red" : ""}"></span>`).join("")}</div>
+          <div class="card-meta">${esc(d.escape_desc)}${d.escape_reasons?.length ? " · " + esc(d.escape_reasons.join(", ")) : ""}</div>
+        </div>
+        <div style="margin-top:12px">
+          <div class="bar-hd"><span>회복 단계</span><span class="buy-c">${d.recovery_stage}/3</span></div>
+          <div class="seg-meter m3">${[0,1,2].map(i => `<span class="${i < d.recovery_stage ? "on-green" : ""}"></span>`).join("")}</div>
+          <div class="card-meta">${esc(d.recovery_desc)} · QQQ ${d.qqq.price} (${esc(d.qqq.status)})</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><h2 class="card-title">공포·탐욕 지수</h2><span class="card-meta">${esc(fng.as_of || "")}</span></div>
+        <div class="ctrl-row" id="fng-tabs">
+          ${[["KOSPI","코스피"],["KOSDAQ","코스닥"],["CRYPTO","암호화폐"],["NASDAQ","나스닥"],["DOW","다우"]].map(([k, lbl]) =>
+            `<button class="seg-btn ${S.fngTab === k ? "active" : ""}" data-fk="${k}">${lbl}</button>`).join("")}
+        </div>
+        <div class="fng-head">
+          <canvas id="fng-gauge"></canvas>
+          <div>
+            <div style="font-size:26px;font-weight:800">${fng.score} <span style="font-size:14px;color:var(--quiet)">/ 100</span></div>
+            <div style="font-size:15px;font-weight:800;margin-top:2px">${esc(fng.rating)} · ${esc(fng.label)}</div>
+          </div>
+        </div>
+        <div class="fng-mini-grid">
+          <div class="fng-mini"><div class="l">전일</div><div class="v">${fng.prev}</div></div>
+          <div class="fng-mini"><div class="l">1주</div><div class="v">${fng.week}</div></div>
+          <div class="fng-mini"><div class="l">1개월</div><div class="v">${fng.month}</div></div>
+          <div class="fng-mini"><div class="l">평균</div><div class="v">${fng.avg}</div></div>
+        </div>
+        ${(fng.axes || []).map(ax => `<div class="bar-row">
+          <div class="bar-hd"><span>${esc(ax.name)}</span><strong>${ax.score}</strong></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${ax.score}%;background:${ax.score >= 60 ? "#F59E0B" : (ax.score <= 35 ? "#2563EB" : "#60A5FA")}"></div></div>
+        </div>`).join("")}
+        <canvas id="fng-hist" style="margin-top:8px"></canvas>
+        <div class="card-meta" style="margin-top:6px">${esc(fng.note || "")}</div>
+      </div>
+    `;
+    el.querySelectorAll("#fng-tabs .seg-btn").forEach(b => {
+      b.addEventListener("click", () => { S.fngTab = b.getAttribute("data-fk"); renderMacro(); });
+    });
+    const gcv = document.getElementById("fng-gauge");
+    if (gcv) drawGauge(gcv, fng.score);
+    const hcv = document.getElementById("fng-hist");
+    if (hcv) drawHist(hcv, fng.history);
+  }
+
+  function renderScore() {
+    const el = document.getElementById("panel-score");
+    const s = S.stock;
+    if (!s?.scorecard) { el.innerHTML = `<div class="card empty">스코어카드를 불러오는 중이에요…</div>`; return; }
+    const sc = s.scorecard;
+    const prof = sc.profiles[S.profileTab] || sc.profiles.defense;
+    el.innerHTML = `
+      <div class="card">
+        <div class="card-hd"><h2 class="card-title">4관점 스코어카드</h2><span class="card-meta">${esc(s.quote.as_of)}</span></div>
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+          <div style="width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--warn) ${sc.agree_pct}%, var(--fill) 0);flex:0 0 auto">
+            <div style="width:52px;height:52px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:800;font-size:15px">${sc.agree_pct}%</div>
+          </div>
+          <div>
+            <div style="font-size:19px;font-weight:800">${esc(sc.dominant)}</div>
+            <div class="card-meta" style="margin-top:2px">${esc(sc.summary)}</div>
+          </div>
+        </div>
+        ${sc.lenses.map(l => `<div class="bar-row">
+          <div class="bar-hd"><span>${esc(l.name)}</span><span><strong>${l.score}</strong> <span class="pill ${l.state === "매수" ? "buy" : (l.state === "회피" ? "down" : "warn")}" style="padding:2px 8px;font-size:11px;margin-left:4px">${esc(l.state)}</span></span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${l.score}%;background:${l.state === "매수" ? "var(--buy)" : (l.state === "회피" ? "var(--down)" : "var(--warn)")}"></div></div>
+        </div>`).join("")}
+        <div style="margin-top:12px">
+          ${sc.checks.map(ck => `<div class="cond-row">
+            <div class="cond-lbl"><span class="dot ${ck.ok ? "ok" : "no"}">${ck.ok ? "✓" : "!"}</span><div>${esc(ck.title)}<div class="card-meta" style="font-weight:500">${esc(ck.desc)}</div></div></div>
+          </div>`).join("")}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="ctrl-row" id="prof-tabs">
+          <button class="seg-btn ${S.profileTab === "trend" ? "active" : ""}" data-pk="trend">추세추종형</button>
+          <button class="seg-btn ${S.profileTab === "reverse" ? "active" : ""}" data-pk="reverse">역발상 분할형</button>
+          <button class="seg-btn ${S.profileTab === "defense" ? "active" : ""}" data-pk="defense">보수적 방어형</button>
+        </div>
+        <div class="card-hd"><h2 class="card-title">${esc(prof.name)}</h2><span class="pill buy">적합도 ${prof.fit}</span></div>
+        <div class="kpi" style="margin-bottom:8px"><div class="k-lbl">상황</div><div style="font-size:14px;font-weight:600;margin-top:2px">${esc(prof.cond)}</div></div>
+        <div class="kpi" style="margin-bottom:8px"><div class="k-lbl">진입</div><div style="font-size:14px;font-weight:600;margin-top:2px">${esc(prof.entry)}</div></div>
+        <div class="kpi" style="margin-bottom:8px"><div class="k-lbl">손절</div><div style="font-size:14px;font-weight:600;margin-top:2px">${esc(prof.stop)}</div></div>
+        <div class="kpi"><div class="k-lbl">목표</div><div style="font-size:14px;font-weight:600;margin-top:2px">${esc(prof.target)}</div></div>
+      </div>
+    `;
+    el.querySelectorAll("#prof-tabs .seg-btn").forEach(b => {
+      b.addEventListener("click", () => { S.profileTab = b.getAttribute("data-pk"); renderScore(); });
+    });
+  }
+
+  function renderAll() {
+    renderOverview();
+    renderMacro();
+    renderScore();
+    if (document.getElementById("panel-chart").classList.contains("active")) drawCharts();
+  }
+
+  // Tabs
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      const id = btn.getAttribute("data-tab");
+      document.getElementById("panel-" + id).classList.add("active");
+      if (id === "chart") setTimeout(drawCharts, 20);
+      if (id === "macro") setTimeout(renderMacro, 20);
+    });
+  });
+
+  // Chart controls
+  document.querySelectorAll("#rng-row .seg-btn[data-rng]").forEach(b => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#rng-row .seg-btn[data-rng]").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      S.rangeBars = parseInt(b.getAttribute("data-rng"), 10);
+      drawCharts();
+    });
+  });
+  document.querySelectorAll("#ov-row .seg-btn").forEach(b => {
+    b.addEventListener("click", () => {
+      const k = b.getAttribute("data-ov");
+      S.overlays[k] = !S.overlays[k];
+      b.classList.toggle("active", S.overlays[k]);
+      drawCharts();
+    });
+  });
+  document.getElementById("btn-pan-left").addEventListener("click", () => {
+    const maxP = Math.max(0, (S.stock?.chart?.bars?.length || 0) - S.rangeBars);
+    S.panOffset = Math.min(maxP, S.panOffset + Math.round(S.rangeBars / 3));
+    drawCharts();
+  });
+  document.getElementById("btn-pan-right").addEventListener("click", () => {
+    S.panOffset = Math.max(0, S.panOffset - Math.round(S.rangeBars / 3));
+    drawCharts();
+  });
+
+  // Refresh
+  document.getElementById("btn-refresh").addEventListener("click", () => {
+    if (S.symbol) selectSymbol(S.symbol, true);
+  });
+
+  // Help modal
+  const gModal = document.getElementById("guide-modal");
+  document.getElementById("guide-modal-body").innerHTML = GUIDE_HTML;
+  document.getElementById("btn-help").addEventListener("click", () => gModal.classList.add("open"));
+  document.getElementById("btn-help-close").addEventListener("click", () => gModal.classList.remove("open"));
+  gModal.addEventListener("click", e => { if (e.target === gModal) gModal.classList.remove("open"); });
+
+  // Search autocomplete
+  let stTimer = null;
+  const sInput = document.getElementById("search-input");
+  const sDrop = document.getElementById("search-drop");
+  sInput.addEventListener("input", () => {
+    clearTimeout(stTimer);
+    const q = sInput.value.trim();
+    if (!q) { sDrop.classList.remove("open"); return; }
+    stTimer = setTimeout(async () => {
+      try {
+        const r = await fetch(`api/search?q=${encodeURIComponent(q)}`);
+        const j = await r.json();
+        const items = j.items || [];
+        if (!items.length) {
+          sDrop.innerHTML = `<div class="s-item"><span class="s-meta">검색 결과 없음</span></div>`;
+        } else {
+          sDrop.innerHTML = items.map(it => {
+            const exists = S.watchlist.some(w => w.symbol === it.symbol);
+            return `<div class="s-item" data-sym="${esc(it.symbol)}" data-name="${esc(it.name)}" data-mkt="${esc(it.market)}" data-ex="${esc(it.exchange)}">
+              <div><div class="s-name">${esc(it.name)}</div><div class="s-meta">${esc(it.symbol)} · ${esc(it.exchange)}</div></div>
+              <span class="s-add">${exists ? "보기" : "+ 추가"}</span>
+            </div>`;
+          }).join("");
+          sDrop.querySelectorAll(".s-item[data-sym]").forEach(el => {
+            el.addEventListener("click", () => {
+              const item = {
+                symbol: el.getAttribute("data-sym"),
+                name: el.getAttribute("data-name"),
+                market: el.getAttribute("data-mkt"),
+                exchange: el.getAttribute("data-ex"),
+              };
+              sInput.value = "";
+              sDrop.classList.remove("open");
+              if (S.watchlist.some(w => w.symbol === item.symbol)) selectSymbol(item.symbol);
+              else addWatch(item);
+            });
+          });
+        }
+        sDrop.classList.add("open");
+      } catch (e) {}
+    }, 260);
+  });
+  document.addEventListener("click", e => {
+    if (!e.target.closest(".search-wrap")) sDrop.classList.remove("open");
+  });
+
+  window.addEventListener("resize", () => {
+    if (document.getElementById("panel-chart").classList.contains("active")) drawCharts();
+    if (document.getElementById("panel-macro").classList.contains("active")) renderMacro();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && S.symbol) selectSymbol(S.symbol, false);
+  });
+
+  // Bootstrap from window.initialData
+  if (window.initialData && window.initialData.stock) {
+    applyData(window.initialData);
+  } else {
+    fetch("api/load").then(r => r.json()).then(applyData).catch(e => showErr("초기 데이터를 불러오지 못했어요."));
+  }
+})();
+</script>
+</body>
+</html>
